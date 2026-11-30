@@ -55,7 +55,9 @@ jobs:
 
       - name: Deploy Application
         run: |
-          ssh -o StrictHostKeyChecking=no ajustado@ajustadoati.com << 'EOF'
+          ssh -o StrictHostKeyChecking=no ajustado@ajustadoati.com 'bash -se' << 'EOF'
+            set -eu
+            # Never stop the running application if downloading the new image fails.
             docker pull ajustadoati/calch-be:latest
             docker stop app || true
             docker rm app || true
