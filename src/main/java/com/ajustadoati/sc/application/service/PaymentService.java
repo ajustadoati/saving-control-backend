@@ -48,6 +48,7 @@ public class PaymentService {
     private final UserRepository userRepository;
     private final SavingService savingService;
     private final ContributionPaymentService contributionPaymentService;
+    private final AdministrativeService administrativeService;
     private final PagoMapper pagoMapper;
     private final PagoRepository pagoRepository;
     private final LoanService loanService;
@@ -69,6 +70,9 @@ public class PaymentService {
         var user = lockUserForMultipayment(request.getUserId());
         if (defaultPaymentRepository.countLegacySupplyDefaults(user) > 0) {
             throw new IllegalArgumentException("Retira el suministro por defecto en Gestion de Socio antes de registrar el pago");
+        }
+        if (request.getPayments().stream().filter(p -> p.getPaymentType() == PaymentTypeEnum.ADMINISTRATIVE).count() > 1) {
+            throw new IllegalArgumentException("Usa una sola linea de Administrativo");
         }
         var supplyLines = request.getPayments().stream()
             .filter(line -> isSupplyPayment(line.getPaymentType())).toList();
@@ -120,6 +124,12 @@ public class PaymentService {
         status.setPaymentType(paymentDetail.getPaymentType());
         status.setReferenceId(paymentDetail.getReferenceId());
         status.setAmount(paymentDetail.getAmount());
+        if (paymentDetail.getPaymentType() == PaymentTypeEnum.ADMINISTRATIVE && administrativeService.isTracked(user.getUserId(), date)) {
+            administrativeService.register(user, date, paymentDetail);
+            status.setStatus("SUCCESS");
+            status.setMessage("Abono aplicado a las semanas pendientes");
+            return status;
+        }
         if (isSupplyPayment(paymentDetail.getPaymentType())) {
             var referenceId = paymentDetail.getReferenceId();
             if ((paymentDetail.getPaymentType() == PaymentTypeEnum.SUPPLIES_GLOBAL) != (referenceId == null)) {
@@ -679,6 +689,7 @@ public class PaymentService {
     private void deleteRelatedPaymentRecords(User user, LocalDate date, List<Pago> pagosToReverse) {
         log.info("Deleting related payment records for userId: {}, date: {}", user.getUserId(), date);
 
+        administrativeService.reverse(pagosToReverse);
         reverseSavings(user, date, pagosToReverse);
 
         // Eliminar pagos de contribuciones

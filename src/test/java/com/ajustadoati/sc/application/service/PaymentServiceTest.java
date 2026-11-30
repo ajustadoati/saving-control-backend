@@ -34,6 +34,7 @@ class PaymentServiceTest {
   private PaymentService paymentService;
 
   @Mock private DefaultPaymentRepository defaults;
+  @Mock private AdministrativeService administrativeService;
   @Mock private FundsService fundsService;
 
   @Mock
