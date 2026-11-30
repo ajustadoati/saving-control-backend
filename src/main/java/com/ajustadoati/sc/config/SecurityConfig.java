@@ -3,6 +3,7 @@ package com.ajustadoati.sc.config;
 import com.ajustadoati.sc.adapter.rest.filter.JwtTokenFilter;
 import com.ajustadoati.sc.application.service.CustomUserDetailsService;
 import com.ajustadoati.sc.application.service.JwtTokenProvider;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -36,6 +37,9 @@ public class SecurityConfig{
         .cors(cors -> corsConfigurationSource())
         .csrf(csrf -> csrf.disable())
         .authorizeHttpRequests(auth -> auth
+            // Preserve the original status on internal errors; direct /error stays protected.
+            .requestMatchers(request -> request.getDispatcherType() == DispatcherType.ERROR
+                && "/error".equals(request.getServletPath())).permitAll()
             .requestMatchers("/api/auth/**").permitAll()
             .requestMatchers("/api/users/**").hasRole("ADMIN")
             .requestMatchers("/api/rasa/**").permitAll()
