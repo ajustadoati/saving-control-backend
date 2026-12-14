@@ -66,11 +66,21 @@ class AdministrativeServiceTest {
     assertEquals(new BigDecimal("1.00"), result.overdue());
   }
 
-  @Test void futureLookupNeverAccruesFutureCharges() {
+  @Test void upcomingWednesdayUsesSelectedDateNotToday() {
     enroll();
-    var result = service.summary(1, next.plusWeeks(10));
-    assertEquals(next, result.asOf());
-    assertEquals(2, result.pendingWeeks());
+    service = new AdministrativeService(accounts, allocations, cash, contributions, contributionPayments, history,
+      Clock.fixed(Instant.parse("2026-12-14T16:00:00Z"), ZoneId.of("America/Caracas")));
+    var selected = LocalDate.of(2026,12,16);
+    var result = service.summary(1, selected);
+    assertEquals(selected, result.asOf());
+    assertEquals(3, result.pendingWeeks());
+    assertEquals(new BigDecimal("3.00"), result.outstanding());
+    verify(allocations).findAtDate(1,selected);
+  }
+
+  @Test void omittedDateStillDefaultsToToday() {
+    enroll();
+    assertEquals(next, service.summary(1,null).asOf());
   }
 
   @Test void recognizesExistingAndPartialPayments() {
@@ -105,9 +115,28 @@ class AdministrativeServiceTest {
     verifyNoInteractions(cash, contributionPayments, history);
   }
 
-  @Test void rejectsFutureDates() {
-    assertThrows(IllegalArgumentException.class, () -> service.register(user, next.plusDays(1), payment("1")));
-    verifyNoInteractions(accounts, allocations, cash);
+  @Test void acceptsCollectionOnMondayForUpcomingWednesdayWithoutPayingBeyondIt() {
+    enroll();
+    service = new AdministrativeService(accounts, allocations, cash, contributions, contributionPayments, history,
+      Clock.fixed(Instant.parse("2026-12-14T16:00:00Z"), ZoneId.of("America/Caracas")));
+    var selected = LocalDate.of(2026,12,16);
+    var previous = new AdministrativeAllocation();
+    previous.setWeekDate(start);
+    previous.setAmount(new BigDecimal("1.00"));
+    var second = new AdministrativeAllocation();
+    second.setWeekDate(next);
+    second.setAmount(new BigDecimal("1.00"));
+    when(allocations.findByUserId(1)).thenReturn(List.of(previous,second));
+    when(contributions.findAll()).thenReturn(List.of(Contribution.builder().id(5).description("Administrativo").build()));
+    when(cash.save(any())).thenAnswer(i -> i.getArgument(0));
+    service.register(user,selected,payment("1.00"));
+    verify(cash).save(argThat(p -> selected.equals(p.getFecha()) && p.getMonto().equals(new BigDecimal("1.00"))));
+    verify(allocations).save(argThat(a -> a.getWeekDate().equals(selected) && a.getAmount().equals(new BigDecimal("1.00"))));
+  }
+
+  @Test void rejectsMissingRegistrationDate() {
+    assertThrows(IllegalArgumentException.class, () -> service.register(user,null,payment("1")));
+    verifyNoInteractions(accounts,allocations,cash);
   }
 
   @Test void refusesToPayAWeekAlreadyCoveredByALaterPayment() {

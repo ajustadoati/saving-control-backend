@@ -35,7 +35,7 @@ public class AdministrativeService {
   @Transactional(readOnly = true)
   public AdministrativeSummary summary(Integer userId, LocalDate date) {
     var today = LocalDate.now(administrativeClock);
-    var asOf = date == null || date.isAfter(today) ? today : date;
+    var asOf = date == null ? today : date;
     var account = accounts.findById(userId);
     if (account.isEmpty() || asOf.isBefore(account.get().getStartDate())) {
       return new AdministrativeSummary(false, null, asOf, QUOTA, BigDecimal.ZERO, 0, BigDecimal.ZERO, List.of());
@@ -51,8 +51,8 @@ public class AdministrativeService {
 
   // Called from PaymentService inside the user-locked multipayment transaction.
   void register(User user, LocalDate date, PaymentDetail detail) {
-    if (date == null || date.isAfter(LocalDate.now(administrativeClock))) {
-      throw new IllegalArgumentException("Administrativo no permite pagos con fecha futura");
+    if (date == null) {
+      throw new IllegalArgumentException("Indica la fecha del registro de pago");
     }
     var account = accounts.findById(user.getUserId()).orElseThrow();
     var amount = detail.getAmount();
@@ -67,7 +67,7 @@ public class AdministrativeService {
     var pending = weeks(account.getStartDate(), date, allocations.findByUserId(user.getUserId()));
     var debt = pending.stream().map(Week::pending).reduce(BigDecimal.ZERO, BigDecimal::add);
     if (amount.compareTo(debt) > 0) {
-      throw new IllegalArgumentException("El abono administrativo supera lo pendiente; no se permiten anticipos");
+      throw new IllegalArgumentException("El abono administrativo supera lo pendiente hasta la fecha seleccionada");
     }
     var contribution = resolveContribution(detail.getReferenceId());
     var pago = pagos.save(Pago.builder().cedula(user.getNumberId()).fecha(date)
