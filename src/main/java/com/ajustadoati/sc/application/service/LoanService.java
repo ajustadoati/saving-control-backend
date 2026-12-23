@@ -29,6 +29,10 @@ import java.util.List;
 public class LoanService {
 
   private final LoanRepository loanRepository;
+  private final com.ajustadoati.sc.adapter.rest.repository.UserRepository userRepository;
+  private final LoanWeeklyPolicy weeklyPolicy;
+  private final LoanWeeklyDefaultsService weeklyDefaults;
+  private final com.ajustadoati.sc.adapter.rest.repository.LoanWeeklyEventRepository weeklyEvents;
   private final LoanPaymentRepository loanPaymentRepository;
   private final LoanTypeRepository loanTypeRepository;
   private final LoanPaymentTypeRepository loanPaymentTypeRepository;
@@ -37,10 +41,21 @@ public class LoanService {
   private final SharingFundsService sharingFundsService;
   private final BalanceHistoryService balanceHistoryService;
 
+  @Transactional
   public LoanResponse createLoan(LoanRequest request) {
     var loanType = loanTypeRepository.findById(request.getLoanTypeId())
       .orElseThrow(() -> new IllegalArgumentException("Invalid Loan Type"));
-    var user = userService.getUserById(request.getUserId());
+    var user = userRepository.lockForMultipayment(request.getUserId()).orElseThrow();
+    if(weeklyPolicy.supports(request.getLoanTypeId())) {
+      if(request.getLoanAmount()==null||request.getLoanAmount().signum()<=0
+          ||request.getLoanAmount().stripTrailingZeros().scale()>2||request.getStartDate()==null)
+        throw new IllegalArgumentException("Indica fecha y monto positivo con hasta dos decimales");
+      var last=weeklyEvents.findTopByUserIdAndLoanTypeIdOrderByIdDesc(request.getUserId(),request.getLoanTypeId());
+      if(last.isPresent()&&request.getStartDate().isBefore(last.get().getRegistrationDate()))
+        throw new IllegalArgumentException("No se puede crear un prestamo anterior a una jornada ya cobrada");
+      request.setLoanBalance(request.getLoanAmount());
+      request.setInterestRate(weeklyPolicy.interestRate(request.getLoanTypeId()).multiply(new BigDecimal("100")));
+    }
 
     Loan loan = new Loan();
     loan.setUser(user);
@@ -61,12 +76,16 @@ public class LoanService {
         fundsService.saveFunds(request.getLoanAmount(), FundsType.SUBTRACT);
     }
 
+    weeklyDefaults.synchronize(user,loan.getLoanType().getLoanTypeId());
     return mapToLoanResponse(loan);
   }
 
   public void registerPayment(LoanPaymentRequest request) {
     var loan = loanRepository.findById(request.getLoanId())
       .orElseThrow(() -> new IllegalArgumentException("Invalid Loan"));
+
+    if(weeklyPolicy.active(request.getPaymentDate())&&weeklyPolicy.supports(loan.getLoanType().getLoanTypeId()))
+      throw new IllegalArgumentException("Registra P1/P2 desde Pagos para aplicar las cuotas y el credito semanal");
 
     var paymentType = loanPaymentTypeRepository.findById(request.getPaymentTypeId())
       .orElseThrow(() -> new IllegalArgumentException("Invalid Payment Type"));

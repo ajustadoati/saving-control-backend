@@ -52,6 +52,7 @@ public class PaymentService {
     private final PagoMapper pagoMapper;
     private final PagoRepository pagoRepository;
     private final LoanService loanService;
+    private final LoanWeeklyService loanWeeklyService;
     private final LoanRepository loanRepository;
     private final FundsService fundsService;
     private final AssociateService associateService;
@@ -82,6 +83,11 @@ public class PaymentService {
         if (CollectionUtils.isNotEmpty(pagoRepository.findByFechaAndCedula(request.getDate(), user.getNumberId()))) {
             throw new IllegalArgumentException("Payments already registered for user");
         }
+
+        var weeklyGroups=request.getPayments().stream()
+            .filter(d->loanWeeklyService.handles(request.getDate(),d.getPaymentType()))
+            .collect(Collectors.groupingBy(d->loanWeeklyService.type(d.getPaymentType())));
+        weeklyGroups.forEach((type,details)->loanWeeklyService.process(user,request.getDate(),type,details));
 
         List<PagoDto> pagoDtos = new ArrayList<>();
         List<PaymentStatus> paymentStatuses = new ArrayList<>();
@@ -124,6 +130,11 @@ public class PaymentService {
         status.setPaymentType(paymentDetail.getPaymentType());
         status.setReferenceId(paymentDetail.getReferenceId());
         status.setAmount(paymentDetail.getAmount());
+        if (loanWeeklyService.handles(date,paymentDetail.getPaymentType())) {
+            status.setStatus("SUCCESS");
+            status.setMessage("Abono semanal de prestamo registrado");
+            return status;
+        }
         if (paymentDetail.getPaymentType() == PaymentTypeEnum.ADMINISTRATIVE && administrativeService.isTracked(user.getUserId(), date)) {
             administrativeService.register(user, date, paymentDetail);
             status.setStatus("SUCCESS");
@@ -642,6 +653,7 @@ public class PaymentService {
             return PaymentReversalResponse.noPaymentsFound(request.userId(), request.date(), request.reason());
         }
         
+        var weeklyCashIds=loanWeeklyService.cashIdsForReversal(user,pagosToReverse);
         List<ReversedPaymentDetail> reversedDetails = new ArrayList<>();
         BigDecimal totalReversedAmount = BigDecimal.ZERO;
         
@@ -658,7 +670,7 @@ public class PaymentService {
             ));
             
             // Revertir fondos si aplica
-            if (Set.of(TipoPagoEnum.AHORRO, TipoPagoEnum.ABONO_CAPITAL,
+            if (!weeklyCashIds.contains(pago.getId()) && Set.of(TipoPagoEnum.AHORRO, TipoPagoEnum.ABONO_CAPITAL,
                       TipoPagoEnum.ABONO_INTERES, TipoPagoEnum.PRESTAMOS_2)
                 .contains(pago.getTipoPago())) {
                 fundsService.saveFunds(amount, FundsType.SUBTRACT);
@@ -700,6 +712,7 @@ public class PaymentService {
         }
 
         reverseLoanPayments(user, date);
+        loanWeeklyService.reverse(user,pagosToReverse);
         var supplyPagoIds = pagosToReverse.stream()
             .filter(pago -> pago.getTipoPago() == TipoPagoEnum.SUMINISTROS)
             .map(Pago::getId).toList();

@@ -30,6 +30,10 @@ public class LoanPayment {
   @JoinColumn(name = "payment_type_id", nullable = false)
   private LoanPaymentType paymentType;
 
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "weekly_event_id")
+  private LoanWeeklyEvent weeklyEvent;
+
   @Column(name = "amount", nullable = false, precision = 10)
   private BigDecimal amount;
 }

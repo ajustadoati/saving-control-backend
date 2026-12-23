@@ -25,6 +25,7 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceSupplyTest {
+  @org.mockito.Mock LoanWeeklyService loanWeeklyService;
   @InjectMocks PaymentService service;
   @Mock UserRepository users;
   @Mock PagoRepository pagos;

@@ -10,6 +10,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface LoanPaymentRepository extends JpaRepository<LoanPayment, Integer> {
+  @Query("select p from LoanPayment p where p.loan.user.userId=:userId")
+  List<LoanPayment> findForUser(@Param("userId") Integer userId);
+
   List<LoanPayment> findByLoan_LoanId(Integer loanId);
   
   @Query("SELECT lp FROM LoanPayment lp WHERE lp.loan.user = :user AND lp.paymentDate = :paymentDate")

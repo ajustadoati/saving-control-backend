@@ -30,6 +30,7 @@ import static org.mockito.Mockito.*;
 
 class PaymentServiceTest {
 
+  @org.mockito.Mock LoanWeeklyService loanWeeklyService;
   @InjectMocks
   private PaymentService paymentService;
 

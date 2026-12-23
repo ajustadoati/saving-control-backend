@@ -19,6 +19,8 @@ public interface DefaultPaymentRepository extends JpaRepository<DefaultPayment, 
 
   Optional<DefaultPayment> findByIdAndUser_UserId(Integer id, Integer userId);
 
+  java.util.List<DefaultPayment> findByUser_UserId(Integer userId);
+
   Page<DefaultPayment> getAllByUser(User user, Pageable pageable);
 
 }

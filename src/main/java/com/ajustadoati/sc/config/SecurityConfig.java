@@ -50,6 +50,7 @@ public class SecurityConfig{
             .requestMatchers("/api/payments/**").permitAll()
             .requestMatchers("/api/contributionTypes/**").hasRole("ADMIN")
             .requestMatchers("/api/contributions/**").hasRole("ADMIN")
+            .requestMatchers("/api/loan-weekly/**").hasRole("ADMIN")
             .requestMatchers("/api/administrative/**").hasRole("ADMIN")
             .requestMatchers("/api/funds/**").hasRole("ADMIN")
             .requestMatchers("/api/logic-balance/**").hasRole("ADMIN")
