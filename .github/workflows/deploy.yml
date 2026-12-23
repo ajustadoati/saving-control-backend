@@ -20,10 +20,14 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
+          cache: 'maven'
+          cache-dependency-path: |
+            pom.xml
+            .mvn/ci-settings.xml
 
       # 3. Construye la aplicación
       - name: Build Spring Boot App
-        run: mvn clean package -DskipTests
+        run: mvn --batch-mode --no-transfer-progress --settings .mvn/ci-settings.xml clean package -DskipTests
 
       - name: Verificar archivo generado
         run: ls -la target/
