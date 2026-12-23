@@ -21,9 +21,6 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: 'maven'
-          cache-dependency-path: |
-            pom.xml
-            .mvn/ci-settings.xml
 
       # 3. Construye la aplicación
       - name: Build Spring Boot App
