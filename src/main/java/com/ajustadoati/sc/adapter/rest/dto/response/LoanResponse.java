@@ -16,4 +16,6 @@ public class LoanResponse {
   private String reason;
   private String loanTypeName;
   private String numberId;
+  private Integer userId;
+  private String associateName;
 }

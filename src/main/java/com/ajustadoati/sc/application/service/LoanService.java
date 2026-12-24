@@ -181,6 +181,10 @@ public class LoanService {
   private LoanResponse mapToLoanResponse(Loan loan) {
     LoanResponse response = new LoanResponse();
     response.setNumberId(loan.getUser().getNumberId());
+    response.setUserId(loan.getUser().getUserId());
+    response.setAssociateName(java.util.stream.Stream.of(loan.getUser().getFirstName(), loan.getUser().getLastName())
+      .filter(java.util.Objects::nonNull).map(String::trim).filter(name -> !name.isEmpty())
+      .collect(java.util.stream.Collectors.joining(" ")));
     response.setLoanId(loan.getLoanId());
     response.setLoanAmount(loan.getLoanAmount());
     response.setInterestRate(loan.getInterestRate());
